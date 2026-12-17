@@ -35,6 +35,7 @@ src/
 │   └── api/
 │       ├── auth/            # NextAuth + registration endpoint
 │       ├── ai/              # AI tool API routes (analyze, generate, debug, document, assistant)
+│       ├── reliability/     # Runs the multi-agent pipeline
 │       ├── conversations/   # Chat conversation management
 │       └── history/         # Interaction history
 ├── components/
@@ -42,11 +43,22 @@ src/
 │   └── workspace/           # CodeBlock, LoadingState
 ├── lib/
 │   ├── ai/                  # Groq client, prompts, AIService facade
+│   ├── agents/              # Planner, Worker, Reviewer and the orchestrator
+│   ├── reliability/         # Verify, evaluate, detect, diagnose, recover, metrics
+│   ├── observability/       # Saves a trace of every agent step
 │   ├── db/                  # Prisma client singleton
 │   └── utils/               # API error handling, validation
 └── types/
     └── ai.ts                # Shared TypeScript interfaces
 ```
+
+### Multi-Agent Reliability Pipeline
+
+```
+Task → Planner → Worker → Reviewer → Evaluator → Detector → Diagnoser → Recovery
+```
+
+The Planner splits a task into steps, the Worker runs them with the AI tools, and the Reviewer judges the result. The reliability layer then detects failures, diagnoses the cause, and applies a bounded fix: retry, prompt repair, model fallback, or escalation. Faults can be injected from the Reliability page to demonstrate this.
 
 ### AI Service Layer
 
@@ -67,7 +79,7 @@ Each tool has its own system prompt in `src/lib/ai/prompts.ts` that instructs th
 | Framework | Next.js 16 (App Router) + TypeScript |
 | Styling | Custom CSS design system (dark theme) |
 | AI Provider | Groq API (configurable model) |
-| Database | SQLite via Prisma ORM v5 |
+| Database | PostgreSQL (Supabase in production) via Prisma ORM v5 |
 | Authentication | NextAuth.js v5 (JWT sessions + bcrypt) |
 | Code Highlighting | react-syntax-highlighter (VS Code Dark+) |
 | Icons | Lucide React |
@@ -87,8 +99,7 @@ cd "AI Engineering Platform"
 npm install
 
 # 3. Configure environment
-cp .env.example .env
-# Edit .env and add your GROQ_API_KEY
+# Create a .env file (see "Environment Variables" below)
 
 # 4. Set up the database
 npm run db:migrate
@@ -104,18 +115,21 @@ The application will be available at **http://localhost:3000**.
 | Variable | Required | Description |
 |---|---|---|
 | `GROQ_API_KEY` | ✅ | Your Groq API key from console.groq.com |
-| `GROQ_MODEL` | ✅ | Model to use (default: `qwen/qwen3-32b`) |
+| `GROQ_MODEL` | ✅ | Model to use (default: `openai/gpt-oss-120b`) |
 | `NEXTAUTH_SECRET` | ✅ | Random secret for JWT signing (any long random string) |
 | `NEXTAUTH_URL` | ✅ | Base URL of the app (`http://localhost:3000`) |
-| `DATABASE_URL` | ✅ | SQLite path (`file:./dev.db`) |
+| `DATABASE_URL` | ✅ | PostgreSQL URL used at runtime (Supabase: pooler on port 6543 with `?pgbouncer=true`) |
+| `DIRECT_URL` | ✅ | PostgreSQL URL used for migrations (Supabase: port 5432) |
+| `GROQ_FALLBACK_MODEL` | — | Second model for recovery (default: `openai/gpt-oss-20b`) |
 
 Example `.env`:
 ```
 GROQ_API_KEY=gsk_your_key_here
-GROQ_MODEL=qwen/qwen3-32b
+GROQ_MODEL=openai/gpt-oss-120b
 NEXTAUTH_SECRET=some-long-random-secret-string
 NEXTAUTH_URL=http://localhost:3000
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="postgresql://localhost:5432/ai_engineering_platform"
+DIRECT_URL="postgresql://localhost:5432/ai_engineering_platform"
 ```
 
 ## How to Run
@@ -148,7 +162,7 @@ Groq API client singleton. Reads `GROQ_API_KEY` and `GROQ_MODEL` from environmen
 NextAuth v5 configuration with Credentials provider, Prisma adapter, and JWT session strategy.
 
 ### `prisma/schema.prisma`
-Database schema: `User`, `Account`, `Session`, `Conversation`, `Message`, `AIInteraction`.
+Database schema: `User`, `Account`, `Session`, `Conversation`, `Message`, `AIInteraction`, `AgentRun`, `TraceEvent`, `FailureRecord`, `RecoveryRecord`.
 
 ## API Routes
 
@@ -163,12 +177,13 @@ Database schema: `User`, `Account`, `Session`, `Conversation`, `Message`, `AIInt
 | `/api/ai/assistant` | POST | AI assistant chat |
 | `/api/conversations` | GET/POST | List/create conversations |
 | `/api/conversations/[id]` | GET/DELETE | Get/delete conversation |
+| `/api/reliability/run` | POST | Run the multi-agent pipeline, optionally with an injected fault |
 | `/api/history` | GET | Paginated AI interaction history |
 
 ## Limitations
 
 - AI responses depend on the quality of input — vague descriptions yield less precise output.
-- The SQLite database is local-only; production deployment would require PostgreSQL.
+- Recovery re-runs only the failed step; later steps that used its output are not re-run.
 - The platform does not execute generated code — all AI output is treated as text.
 - Token and rate limits apply per Groq tier.
 

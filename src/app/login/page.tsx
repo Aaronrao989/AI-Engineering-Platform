@@ -28,7 +28,11 @@ export default function LoginPage() {
     setLoading(false);
 
     if (result?.error) {
-      setError("Invalid email or password. Please try again.");
+      setError(
+        result.error === "CredentialsSignin"
+          ? "Invalid email or password. Please try again."
+          : "The server could not process the login. Please try again later."
+      );
     } else {
       router.push("/platform/dashboard");
     }

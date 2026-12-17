@@ -73,6 +73,9 @@ export interface RunRecoverySummary {
   totalMs: number;
   tokens: number;
   finalError?: string;
+  /** The healed output, and the index of the worker step it replaces. */
+  output?: WorkerStepOutput;
+  stepIndex?: number;
 }
 
 export async function recoverRun(
@@ -116,6 +119,7 @@ export async function recoverRun(
     };
 
     let tokensSpent = 0;
+    let stepIndex: number | undefined;
     let outcome: RecoveryOutcome<{ output: WorkerStepOutput }>;
 
     if (diagnosed.suggestedStrategy === "escalate") {
@@ -132,6 +136,7 @@ export async function recoverRun(
       const targetEventIdx = targetComp
         ? events.map((e) => e.component).lastIndexOf(targetComp)
         : -1;
+      if (targetEventIdx >= 0) stepIndex = targetEventIdx;
       const targetEvent = targetEventIdx >= 0 ? events[targetEventIdx] : null;
       const step = targetEvent
         ? (safeParse(targetEvent.input) as PlanStep | null)
@@ -216,6 +221,7 @@ export async function recoverRun(
         escalated: outcome.escalated,
         attempts: outcome.attempts,
         finalError: outcome.finalError ?? null,
+        healedOutput: outcome.result?.output ?? null,
       },
       latencyMs: outcome.totalMs,
       tokens: tokensSpent,
@@ -232,6 +238,8 @@ export async function recoverRun(
       totalMs: outcome.totalMs,
       tokens: tokensSpent,
       finalError: outcome.finalError,
+      output: outcome.result?.output,
+      stepIndex,
     });
   }
 

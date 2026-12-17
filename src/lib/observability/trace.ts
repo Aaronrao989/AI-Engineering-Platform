@@ -14,11 +14,10 @@ import type { RecoveryOutcome } from "@/lib/reliability/recovery";
 /** Create the run row and return its id. status starts as "running". */
 export async function createAgentRun(
   task: string,
-  userId?: string | null,
-  injectedFaults = 0
+  userId?: string | null
 ): Promise<string> {
   const run = await prisma.agentRun.create({
-    data: { task, userId: userId ?? null, injectedFaults },
+    data: { task, userId: userId ?? null },
   });
   return run.id;
 }
@@ -154,10 +153,12 @@ export async function finalizeAgentRun(
   runId: string,
   status: "success" | "failed",
   totalLatencyMs: number,
-  totalTokens: number
+  totalTokens: number,
+  /** Faults that actually fired — the ground truth for detection rate. */
+  injectedFaults = 0
 ): Promise<void> {
   await prisma.agentRun.update({
     where: { id: runId },
-    data: { status, totalLatencyMs, totalTokens },
+    data: { status, totalLatencyMs, totalTokens, injectedFaults },
   });
 }

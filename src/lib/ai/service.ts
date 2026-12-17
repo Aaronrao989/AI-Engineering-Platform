@@ -39,6 +39,14 @@ import type {
 // ─── Helper ───────────────────────────────────────────────────────────────────
 
 /**
+ * Reasoning models (e.g. Qwen) may prefix the answer with <think>…</think>,
+ * which is not part of the answer and would break JSON parsing.
+ */
+function stripReasoning(content: string): string {
+  return content.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, "");
+}
+
+/**
  * Call the Groq chat completion API and return the text content of the response.
  */
 async function callGroq(
@@ -69,7 +77,7 @@ async function callGroq(
   });
 
   const durationMs = Date.now() - start;
-  const content = response.choices[0]?.message?.content ?? "";
+  const content = stripReasoning(response.choices[0]?.message?.content ?? "");
   const tokens = response.usage?.total_tokens ?? 0;
 
   return { content, model, durationMs, tokens };
@@ -282,7 +290,9 @@ export const AIService = {
     });
 
     const durationMs = Date.now() - start;
-    const content = response.choices[0]?.message?.content ?? "";
+    const content = stripReasoning(
+      response.choices[0]?.message?.content ?? ""
+    );
     const tokens = response.usage?.total_tokens ?? 0;
 
     return { content, model, durationMs, tokens };

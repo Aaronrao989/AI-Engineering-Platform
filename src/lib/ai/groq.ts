@@ -1,7 +1,7 @@
 /**
  * Groq AI client singleton.
  * The API key is read from GROQ_API_KEY (server-side only).
- * The model is read from GROQ_MODEL, defaulting to qwen/qwen3-32b.
+ * The model is read from GROQ_MODEL, defaulting to openai/gpt-oss-120b.
  */
 
 import Groq from "groq-sdk";
@@ -25,7 +25,7 @@ export function getGroqClient(): Groq {
 }
 
 export function getModel(): string {
-  return process.env.GROQ_MODEL || "qwen/qwen3-32b";
+  return process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 }
 
 /**

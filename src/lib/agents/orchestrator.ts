@@ -79,6 +79,9 @@ export async function runAgentGraph(
     evaluation: EvaluationResult | null;
     failures: DiagnosedFailure[];
     recoveries: RunRecoverySummary[];
+    injectedFaults: number;
+    /** Worker outputs with any recovered (healed) output swapped in. */
+    finalOutputs: WorkerStepOutput[];
   }
 > {
   const persist = opts.persist ?? true;
@@ -86,13 +89,11 @@ export async function runAgentGraph(
   const recoverEnabled = opts.recover ?? true;
   const start = Date.now();
 
-  const injectedFaults = (opts.faults ?? []).reduce(
-    (n, f) => n + (f.times ?? 1),
-    0
-  );
-  const runId = persist
-    ? await createAgentRun(task, opts.userId, injectedFaults)
-    : null;
+  // A fault injector (Step 6) may fault the initial worker execution.
+  const injector = opts.faults?.length
+    ? new FaultInjector(opts.faults)
+    : undefined;
+  const runId = persist ? await createAgentRun(task, opts.userId) : null;
   let tokens = 0;
   const verifications: ReliabilityReport[] = [];
 
@@ -121,11 +122,6 @@ export async function runAgentGraph(
     await verify("planner", verifyPlannerOutput(planStep.output));
 
     // 2. Worker executes each planned step through the AI tools.
-    //    A fault injector (Step 6) may fault the initial execution.
-    const injector =
-      opts.faults && opts.faults.length > 0
-        ? new FaultInjector(opts.faults)
-        : undefined;
     // A loop fault duplicates a plan step so the worker genuinely repeats it.
     const stepsToRun = injector
       ? injector.mutatePlan(planStep.output.steps)
@@ -168,7 +164,16 @@ export async function runAgentGraph(
     }
 
     const totalLatencyMs = Date.now() - start;
-    if (runId) await finalizeAgentRun(runId, "success", totalLatencyMs, tokens);
+    const injectedFaults = injector?.injected ?? 0;
+    if (runId) {
+      await finalizeAgentRun(
+        runId,
+        "success",
+        totalLatencyMs,
+        tokens,
+        injectedFaults
+      );
+    }
 
     // 5. Failure detection + diagnosis over the persisted trace.
     const failures =
@@ -179,6 +184,15 @@ export async function runAgentGraph(
       runId && detect && recoverEnabled && failures.length > 0
         ? await recoverRun(runId)
         : ([] as RunRecoverySummary[]);
+
+    // A recovered output replaces the failed step's output, so the caller gets
+    // the healed deliverable rather than the broken one.
+    const finalOutputs = [...workerOutputs];
+    for (const r of recoveries) {
+      if (r.output && r.stepIndex !== undefined) {
+        finalOutputs[r.stepIndex] = r.output;
+      }
+    }
 
     return {
       task,
@@ -191,12 +205,20 @@ export async function runAgentGraph(
       evaluation,
       failures,
       recoveries,
+      injectedFaults,
+      finalOutputs,
     };
   } catch (error) {
     // Persist a partial trace so failures are observable too.
     if (runId) {
       await recordErrorEvent(runId, "orchestrator", error);
-      await finalizeAgentRun(runId, "failed", Date.now() - start, tokens);
+      await finalizeAgentRun(
+        runId,
+        "failed",
+        Date.now() - start,
+        tokens,
+        injector?.injected ?? 0
+      );
       // Detect + diagnose the failure so a FailureRecord exists even on throw.
       if (detect) await analyzeRun(runId);
     }

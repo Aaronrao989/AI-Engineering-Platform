@@ -8,11 +8,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db/prisma";
+import { normaliseEmail } from "@/lib/utils/api";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { name, email, password } = body;
+    const body = await req.json().catch(() => null);
+    const name = typeof body?.name === "string" ? body.name : null;
+    const email =
+      typeof body?.email === "string" ? normaliseEmail(body.email) : "";
+    const password = body?.password;
 
     if (!email || !password) {
       return NextResponse.json(
@@ -40,7 +44,7 @@ export async function POST(req: NextRequest) {
 
     const user = await prisma.user.create({
       data: {
-        name: name ?? null,
+        name,
         email,
         passwordHash,
       },

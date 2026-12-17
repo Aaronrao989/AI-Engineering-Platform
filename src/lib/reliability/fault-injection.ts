@@ -108,7 +108,9 @@ export class FaultInjector {
     const corrupted = {
       ...(output.result as Record<string, unknown>),
     } as Record<string, unknown>;
-    if (tool === "generate" || tool === "debug") corrupted.code = "";
+    if (tool === "generate") corrupted.code = "";
+    else if (tool === "debug")
+      corrupted.fix = { ...(corrupted.fix as object), correctedCode: "" };
     else if (tool === "analyze") corrupted.summary = 123; // wrong type
     else if (tool === "document") corrupted.overview = 123;
     return { tool: output.tool, result: corrupted };

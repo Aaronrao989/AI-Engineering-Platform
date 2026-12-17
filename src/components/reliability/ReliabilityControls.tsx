@@ -9,6 +9,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Play, Loader2, AlertTriangle } from "lucide-react";
+import { CodeBlock } from "@/components/workspace/CodeBlock";
 
 const FAULT_OPTIONS = [
   { value: "none", label: "No fault (healthy run)" },
@@ -26,6 +27,19 @@ interface RunSummary {
   failures: { failureType: string; suggestedStrategy: string }[];
   recoveries: { failureType: string; recovered: boolean; escalated: boolean }[];
   totalLatencyMs: number;
+  outputs: {
+    tool: string;
+    result: { code?: string; language?: string; fix?: { correctedCode?: string } };
+  }[];
+}
+
+/** The last code the agents delivered (after healing), if any. */
+function deliveredCode(run: RunSummary) {
+  for (const { result } of [...run.outputs].reverse()) {
+    const code = result.code || result.fix?.correctedCode;
+    if (code) return { code, language: result.language ?? "text" };
+  }
+  return null;
 }
 
 export default function ReliabilityControls() {
@@ -59,6 +73,8 @@ export default function ReliabilityControls() {
       setLoading(false);
     }
   }
+
+  const delivered = last && deliveredCode(last);
 
   return (
     <div className="card" style={{ marginBottom: "2rem" }}>
@@ -161,6 +177,11 @@ export default function ReliabilityControls() {
             {last.recoveries.filter((r) => r.recovered).length}, escalated{" "}
             {last.recoveries.filter((r) => r.escalated).length}.
           </div>
+          {delivered && (
+            <div style={{ marginTop: "0.75rem" }}>
+              <CodeBlock code={delivered.code} language={delivered.language} />
+            </div>
+          )}
         </div>
       )}
     </div>

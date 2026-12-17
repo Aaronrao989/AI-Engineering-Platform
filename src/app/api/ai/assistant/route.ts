@@ -33,13 +33,28 @@ export async function POST(req: NextRequest) {
     // Validate and cap message history (last 20 messages for context)
     const validMessages: ChatMessage[] = messages
       .filter(
-        (m: unknown) =>
-          m &&
-          typeof m === "object" &&
-          "role" in (m as object) &&
-          "content" in (m as object)
+        (m) =>
+          (m?.role === "user" || m?.role === "assistant") &&
+          typeof m.content === "string"
       )
       .slice(-20);
+    if (validMessages.length === 0) {
+      throw new ValidationError("messages must contain at least one message.");
+    }
+
+    // Only the owner may write to a conversation.
+    if (conversationId && typeof conversationId === "string") {
+      const owned = await prisma.conversation.findFirst({
+        where: { id: conversationId, userId: session.user.id },
+        select: { id: true },
+      });
+      if (!owned) {
+        return NextResponse.json(
+          { error: "Conversation not found." },
+          { status: 404 }
+        );
+      }
+    }
 
     const { content, model, durationMs } = await AIService.chat(validMessages);
 

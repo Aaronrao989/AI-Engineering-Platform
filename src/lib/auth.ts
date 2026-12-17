@@ -2,7 +2,7 @@
  * NextAuth v5 configuration.
  *
  * Uses the Credentials provider with bcrypt password verification.
- * The Prisma adapter stores sessions, accounts, and users in SQLite.
+ * The Prisma adapter stores sessions, accounts, and users in Postgres.
  */
 
 import NextAuth from "next-auth";
@@ -10,6 +10,7 @@ import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db/prisma";
+import { normaliseEmail } from "@/lib/utils/api";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   adapter: PrismaAdapter(prisma),
@@ -28,7 +29,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (!credentials?.email || !credentials?.password) return null;
 
         const user = await prisma.user.findUnique({
-          where: { email: credentials.email as string },
+          where: { email: normaliseEmail(String(credentials.email)) },
         });
 
         if (!user || !user.passwordHash) return null;

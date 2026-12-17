@@ -77,8 +77,9 @@ export async function POST(req: NextRequest) {
       success: true,
       runId: result.runId,
       totalLatencyMs: result.totalLatencyMs,
-      injectedFaults: faults.reduce((n, f) => n + (f.times ?? 1), 0),
+      injectedFaults: result.injectedFaults,
       evaluation: result.evaluation,
+      outputs: result.finalOutputs,
       failures: result.failures.map((f) => ({
         component: f.component,
         failureType: f.failureType,

@@ -11,6 +11,12 @@ export function normaliseAiError(error: unknown): {
   message: string;
   status: number;
 } {
+  // AI output parse errors are wrapped by AIService, so a bare SyntaxError can
+  // only come from req.json() on a malformed request body.
+  if (error instanceof SyntaxError) {
+    return { message: "Request body must be valid JSON.", status: 400 };
+  }
+
   if (error instanceof Error) {
     const msg = error.message;
 
@@ -36,14 +42,18 @@ export function normaliseAiError(error: unknown): {
       };
     }
 
-    if (msg.includes("timeout") || msg.includes("ETIMEDOUT")) {
+    if (msg.includes("timeout") || msg.includes("timed out") || msg.includes("ETIMEDOUT")) {
       return {
         message: "The AI request timed out. Please try again.",
         status: 504,
       };
     }
 
-    if (msg.includes("model") && msg.includes("not found")) {
+    if (
+      msg.includes("model_not_found") ||
+      (msg.includes("model") &&
+        (msg.includes("not found") || msg.includes("does not exist")))
+    ) {
       return {
         message: `The configured model (${process.env.GROQ_MODEL}) is not available. Check GROQ_MODEL in .env.`,
         status: 503,
@@ -54,6 +64,13 @@ export function normaliseAiError(error: unknown): {
       return {
         message:
           "The AI returned an unexpected response format. Please try again.",
+        status: 502,
+      };
+    }
+
+    if (msg.includes("Planner returned no usable steps")) {
+      return {
+        message: "The planner could not produce a plan. Please try again.",
         status: 502,
       };
     }
@@ -91,6 +108,11 @@ export function optionalString(
   if (typeof value !== "string") return fallback;
   if (value.length > maxLength) return value.slice(0, maxLength);
   return value.trim();
+}
+
+/** Emails are compared case-insensitively, so always store/look up this form. */
+export function normaliseEmail(value: string): string {
+  return value.trim().toLowerCase();
 }
 
 export class ValidationError extends Error {
