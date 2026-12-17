@@ -70,7 +70,7 @@ export function FailureStory() {
 
       <ol ref={steps}>
         {SCENES.map(([title, text], i) => (
-          <li key={title} data-i={i} data-on={i === scene}>
+          <li key={title} data-i={i} data-on={i === scene} onPointerEnter={() => setScene(i)} onClick={() => setScene(i)}>
             <h3>{title}</h3>
             <p>{text}</p>
           </li>
