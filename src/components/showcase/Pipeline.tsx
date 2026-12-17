@@ -29,6 +29,74 @@ const STAGES = [
 const words = (s: string) => s.replaceAll("_", " ");
 const unique = (list: string[]) => [...new Set(list)].map(words).join(", ");
 
+/** Each diagnosed cause: a short label for the pipeline, and a sentence for the story. */
+const CAUSES: Record<string, [string, string]> = {
+  model_unavailable: ["model is down", "The AI model the Worker needed could not be reached."],
+  malformed_output: ["unreadable answer", "The AI replied in a format the program cannot read."],
+  schema_violation: ["field missing", "The AI answered, but left out a required part of the answer."],
+  runtime_or_model_error: ["step crashed", "The Worker’s step crashed while it was running."],
+  timeout: ["too slow", "The AI took too long to answer."],
+  performance: ["too slow", "A step took much longer than it is allowed to."],
+  rate_limit: ["too many requests", "The AI service refused the request because too many were sent."],
+  control_flow: ["stuck repeating", "The Worker got stuck doing the same step again and again."],
+  quality_degradation: ["low quality", "The answer came back, but its quality was too low."],
+  quality_rejection: ["wrong answer", "The answer did not do what the task asked for."],
+};
+const causes = (r: RunResult) =>
+  [...new Set(r.failures.map((f) => CAUSES[f.category]?.[0] ?? words(f.category)))].join(", ");
+
+const ACTIONS: Record<string, string> = {
+  retry: "ran the step again",
+  model_fallback: "switched to a backup AI model",
+  prompt_repair: "asked the AI again with stricter instructions",
+};
+
+/** The run told in four sentences, each shown once the replay reaches that stage. */
+function story(r: RunResult): { at: number; title: string; text: string; tone: State }[] {
+  const score = r.evaluation ? ` It scored ${r.evaluation.overall}/10.` : "";
+  const first = r.failures[0];
+  if (!first)
+    return [
+      { at: 2, title: "What went wrong", tone: "ok", text: "Nothing. The Worker finished the task normally." },
+      { at: 5, title: "How it was checked", tone: "ok", text: `The Verifier, Reviewer and Evaluator all checked the answer.${score}` },
+      { at: 7, title: "What the system did", tone: "ok", text: "No repair was needed." },
+      { at: 8, title: "How it ended", tone: "healed", text: "The answer was delivered as it was." },
+    ];
+
+  const looped = first.failureType === "loop";
+  const caught = looped
+    ? "The Detector read the log of the run and saw the same step repeated."
+    : first.component.startsWith("verifier")
+      ? "The Verifier checked the answer field by field and flagged it."
+      : first.component.startsWith("reviewer")
+        ? "The Reviewer compared the answer with the task and rejected it."
+        : first.component.startsWith("evaluator")
+          ? "The Evaluator scored the answer below the passing mark."
+          : "The Detector read the log of the run and found the error.";
+  const total = r.failures.length;
+  const healed = r.recoveries.filter((x) => x.recovered).length;
+  const tried = [...new Set(r.recoveries.map((x) => ACTIONS[x.strategy]).filter(Boolean))];
+  const did = looped
+    ? "It did not retry, because retrying a loop only loops again. It stopped instead."
+    : tried.length
+      ? `It ${tried.join(", then ")}.`
+      : "It stopped without retrying.";
+  const open = r.recoveries.length - healed;
+
+  return [
+    { at: 2, title: "What went wrong", tone: "fail", text: CAUSES[first.category]?.[1] ?? "A step in the run failed." },
+    { at: 6, title: "How it was caught", tone: "ok", text: caught + (total > 1 ? ` ${total} problems were flagged in all.` : "") },
+    { at: 7, title: "What the system did", tone: "ok", text: did },
+    !r.recoveries.length
+      ? { at: 8, title: "How it ended", tone: "stopped", text: "No repair was recorded for this run." }
+      : open === 0
+        ? { at: 8, title: "How it ended", tone: "healed", text: `Fixed, with no help from a person.${total > 1 ? ` All ${total} problems were repaired.` : ""}` }
+        : looped && healed === 0
+          ? { at: 8, title: "How it ended", tone: "stopped", text: "The run was flagged for a person to look at, so it cannot keep spending time and API calls." }
+          : { at: 8, title: "How it ended", tone: "stopped", text: `${healed} of ${r.recoveries.length} problems were fixed. The rest were flagged for a person to look at.` },
+  ];
+}
+
 /** What happened at each stage, derived from a run result. */
 function outcomes(r: RunResult): { state: State; note: string }[] {
   const failed = (prefix: string) =>
@@ -38,7 +106,7 @@ function outcomes(r: RunResult): { state: State; note: string }[] {
   const step = (prefix: string, ok: string, bad?: string) => {
     const f = failed(prefix);
     return f
-      ? { state: "fail" as const, note: bad ?? words(f.category) }
+      ? { state: "fail" as const, note: bad ?? CAUSES[f.category]?.[0] ?? words(f.category) }
       : { state: "ok" as const, note: ok };
   };
   return [
@@ -49,13 +117,13 @@ function outcomes(r: RunResult): { state: State; note: string }[] {
     step("evaluator", `${r.evaluation?.overall ?? "–"}/10`, `${r.evaluation?.overall}/10`),
     { state: n ? "fail" : "ok", note: n ? `${n} found` : "none found" },
     n
-      ? { state: "ok", note: unique(r.failures.map((f) => f.category)) }
+      ? { state: "ok", note: causes(r) }
       : { state: "skip", note: "not needed" },
     !r.recoveries.length
       ? { state: "skip", note: "not needed" }
       : healed === r.recoveries.length
         ? { state: "healed", note: `${healed} healed` }
-        : { state: "stopped", note: `${healed} healed, ${r.recoveries.length - healed} stopped` },
+        : { state: "stopped", note: healed ? `${healed} healed, rest flagged` : "flagged for a person" },
   ];
 }
 
@@ -225,18 +293,21 @@ export function Pipeline({ live = false }: { live?: boolean }) {
         })}
       </ol>
 
+      <p className="stage-about">
+        <strong>{STAGES[selected][0]}:</strong> {STAGES[selected][2]}
+      </p>
+
       <div className="stage-detail">
         <div>
-          <h3>{STAGES[selected][0]}</h3>
-          <p>{STAGES[selected][2]}</p>
-          {scenario.key !== "none" && (
-            <dl>
-              <dt>What breaks</dt>
-              <dd>{scenario.breaks}</dd>
-              <dt>Repair</dt>
-              <dd>{scenario.fix}</dd>
-            </dl>
-          )}
+          <h3>What happened in this run</h3>
+          <ol className="run-story">
+            {story(run.result).map((line) => (
+              <li key={line.title} data-tone-dot={line.tone} data-on={!waiting && shown >= line.at}>
+                <strong>{line.title}</strong>
+                <span>{line.text}</span>
+              </li>
+            ))}
+          </ol>
           {run.live && run.result.runId && !playing && !waiting && (
             <Link href={`/platform/reliability?run=${run.result.runId}`}>See every step of this run</Link>
           )}

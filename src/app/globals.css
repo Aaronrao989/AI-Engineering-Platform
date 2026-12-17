@@ -833,10 +833,17 @@ h1, h2 { text-wrap: balance; }
 @keyframes pulse { to { background: var(--brand-primary); } }
 .stage-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 2rem; min-height: 13rem; padding-top: 1.25rem; border-top: 1px solid var(--border-subtle); }
 .stage-detail h3 { font-size: 0.9375rem; margin-bottom: 0.375rem; }
-.stage-detail p { color: var(--text-secondary); max-width: 46ch; }
-.stage-detail dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 1rem 0; font-size: 0.875rem; }
-.stage-detail dt { color: var(--text-muted); }
-.stage-detail dd { margin: 0; }
+.stage-about { margin: 0; padding: 0.625rem 0.875rem; border-radius: var(--radius-sm); background: var(--bg-base); font-size: 0.875rem; color: var(--text-secondary); }
+.stage-about strong { color: var(--text-primary); font-weight: 600; }
+.run-story { list-style: none; margin: 0.875rem 0; padding: 0; counter-reset: run-story; }
+.run-story li { position: relative; display: grid; gap: 0.125rem; padding: 0 0 1rem 2.5rem; counter-increment: run-story; opacity: 0; transform: translateY(4px); transition: opacity 0.3s, transform 0.3s; }
+.run-story li[data-on="true"] { opacity: 1; transform: none; }
+.run-story li::before { content: counter(run-story); position: absolute; z-index: 1; left: 0; top: 0; width: 1.625rem; height: 1.625rem; display: grid; place-items: center; border-radius: 50%; background: var(--brand-tint); color: var(--brand-primary); font-size: 0.8125rem; font-weight: 600; }
+.run-story li:not(:last-child)::after { content: ""; position: absolute; left: calc(0.8125rem - 1px); top: 1.625rem; bottom: 0; width: 2px; background: var(--border-subtle); }
+.run-story li[data-tone-dot="fail"]::before, .run-story li[data-tone-dot="stopped"]::before { background: var(--color-error); color: #fff; }
+.run-story li[data-tone-dot="healed"]::before { background: var(--color-success); color: #fff; }
+.run-story strong { font-size: 0.75rem; font-weight: 500; color: var(--text-muted); }
+.run-story span { font-size: 0.9375rem; line-height: 1.45; color: var(--text-primary); max-width: 52ch; }
 @container (max-width: 760px) {
   .stages { grid-template-columns: minmax(0, 1fr); }
   .stages li + li::before { top: -50%; left: 14px; right: auto; width: 2px; height: 100%; }
