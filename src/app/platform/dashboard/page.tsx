@@ -69,10 +69,10 @@ export default async function DashboardPage() {
             ))}
           </ol>
         )}
-        <Pipeline live />
-        <Overview live={{ metrics, runs, breakdown }} />
+        <div id="pipeline"><Pipeline live /></div>
+        <div id="results"><Overview live={{ metrics, runs, breakdown }} /></div>
 
-        <section>
+        <section id="tools">
           <div className="section-head">
             <h2>Use one tool on its own</h2>
             <Link href="/platform/history">View history</Link>

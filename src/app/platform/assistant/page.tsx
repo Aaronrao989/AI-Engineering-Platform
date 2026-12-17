@@ -122,7 +122,7 @@ export default function AssistantPage() {
   }
 
   return (
-    <div style={{ display: "flex", height: "100vh", overflow: "hidden" }}>
+    <div style={{ display: "flex", height: "100%", overflow: "hidden" }}>
       {/* Conversations sidebar */}
       <div
         style={{
