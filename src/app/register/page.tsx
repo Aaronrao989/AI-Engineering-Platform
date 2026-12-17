@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Cpu, User, Mail, Lock, Loader2 } from "lucide-react";
+import { Brand } from "@/components/layout/Brand";
+import { PasswordInput } from "@/components/layout/PasswordInput";
+import { User, Mail, Lock, Loader2 } from "lucide-react";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -25,33 +28,26 @@ export default function RegisterPage() {
     });
 
     const data = await res.json();
-    setLoading(false);
-
     if (!res.ok) {
+      setLoading(false);
       setError(data.error || "Registration failed.");
       return;
     }
 
-    // Auto-redirect to login after successful registration
-    router.push("/login?registered=true");
+    // Sign the new user straight in.
+    const result = await signIn("credentials", { email, password, redirect: false });
+    router.push(result?.error ? "/login" : "/platform/dashboard");
   }
 
   return (
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-logo">
-          <div className="auth-logo-icon">
-            <Cpu size={20} color="white" />
-          </div>
-          <div>
-            <div style={{ fontSize: "1rem", fontWeight: 700, color: "var(--text-primary)" }}>
-              AI Engineering Platform
-            </div>
-          </div>
+          <Link href="/"><Brand /></Link>
         </div>
 
         <h1 className="auth-title">Create account</h1>
-        <p className="auth-subtitle">Get started with AI-powered engineering</p>
+        <p className="auth-subtitle">You will go straight to the dashboard</p>
 
         {error && (
           <div className="alert alert-error" style={{ marginBottom: "1.25rem" }}>
@@ -78,7 +74,7 @@ export default function RegisterPage() {
                 type="text"
                 className="input"
                 style={{ paddingLeft: "2.5rem" }}
-                placeholder="Aaron Rao"
+                placeholder="Your name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 autoComplete="name"
@@ -126,11 +122,8 @@ export default function RegisterPage() {
                   color: "var(--text-muted)",
                 }}
               />
-              <input
+              <PasswordInput
                 id="password"
-                type="password"
-                className="input"
-                style={{ paddingLeft: "2.5rem" }}
                 placeholder="At least 8 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Brand } from "./Brand";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import {
@@ -12,13 +13,12 @@ import {
   FileText,
   History,
   LogOut,
-  Cpu,
   ShieldCheck,
 } from "lucide-react";
 
 const navItems = [
   { href: "/platform/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/platform/reliability", label: "Reliability", icon: ShieldCheck },
+  { href: "/platform/reliability", label: "Run Explorer", icon: ShieldCheck },
   { href: "/platform/assistant", label: "AI Assistant", icon: MessageSquare },
 ];
 
@@ -36,18 +36,12 @@ export function Sidebar() {
   return (
     <aside className="platform-sidebar">
       {/* Logo */}
-      <div className="sidebar-logo">
-        <div className="sidebar-logo-icon">
-          <Cpu size={18} color="white" />
-        </div>
-        <div>
-          <div className="sidebar-logo-text">AI Engineering</div>
-          <div style={{ fontSize: "0.6875rem", color: "var(--text-muted)" }}>Platform</div>
-        </div>
-      </div>
+      <Link href="/" className="sidebar-logo">
+        <Brand />
+      </Link>
 
       {/* Main nav */}
-      <div style={{ flex: 1, padding: "0.5rem 0" }}>
+      <div className="sidebar-nav">
         <p className="sidebar-section-label">Navigation</p>
         {navItems.map(({ href, label, icon: Icon }) => (
           <Link
@@ -95,7 +89,7 @@ export function Sidebar() {
             width: 30,
             height: 30,
             borderRadius: "50%",
-            background: "var(--brand-gradient)",
+            background: "#0b5f66",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",

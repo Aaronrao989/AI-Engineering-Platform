@@ -48,7 +48,7 @@ export default function GeneratePage() {
   return (
     <div>
       <div className="page-header">
-        <h1 className="page-title">⚡ Code Generation</h1>
+        <h1 className="page-title">Code Generation</h1>
         <p className="page-description">
           Describe what you want to build in plain English and get complete, production-ready code.
         </p>
@@ -77,7 +77,7 @@ export default function GeneratePage() {
                 placeholder={`Describe what you want to build. Be specific.\n\nExamples:\n• "A Python function that reads a CSV file and returns rows where a column value is above a threshold"\n• "A TypeScript class for a rate limiter using the token bucket algorithm"\n• "A Go HTTP middleware that logs request duration and status code"`}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                style={{ minHeight: 280, marginBottom: "1rem", fontFamily: "var(--font-inter), sans-serif" }}
+                style={{ minHeight: 280, marginBottom: "1rem", fontFamily: "var(--font-sans-ui), sans-serif" }}
               />
               <button
                 type="submit"
@@ -108,7 +108,7 @@ export default function GeneratePage() {
               <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
                 {meta && (
                   <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-                    <span className="model-tag">🤖 {meta.model}</span>
+                    <span className="model-tag">{meta.model}</span>
                     <span className="text-xs text-muted">{(meta.durationMs / 1000).toFixed(1)}s</span>
                   </div>
                 )}
@@ -173,7 +173,6 @@ export default function GeneratePage() {
             {!result && !loading && !error && (
               <div className="output-panel">
                 <div className="empty-state">
-                  <div className="empty-state-icon">⚡</div>
                   <div className="empty-state-title">Ready to generate</div>
                   <div className="empty-state-description">
                     Describe your programming task on the left. Be as specific as possible for the best results.

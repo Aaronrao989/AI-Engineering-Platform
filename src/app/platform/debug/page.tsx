@@ -50,7 +50,7 @@ export default function DebugPage() {
   return (
     <div>
       <div className="page-header">
-        <h1 className="page-title">🐛 Debugging Assistant</h1>
+        <h1 className="page-title">Debugging Assistant</h1>
         <p className="page-description">
           Provide your code and error information to receive a root-cause analysis and corrected fix.
         </p>
@@ -91,7 +91,7 @@ export default function DebugPage() {
                   placeholder="Describe what's going wrong, what you expected vs what happened..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  style={{ minHeight: 80, fontFamily: "var(--font-inter), sans-serif" }}
+                  style={{ minHeight: 80, fontFamily: "var(--font-sans-ui), sans-serif" }}
                 />
               </div>
 
@@ -124,7 +124,7 @@ export default function DebugPage() {
               <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
                 {meta && (
                   <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-                    <span className="model-tag">🤖 {meta.model}</span>
+                    <span className="model-tag">{meta.model}</span>
                     <span className="text-xs text-muted">{(meta.durationMs / 1000).toFixed(1)}s</span>
                   </div>
                 )}
@@ -200,7 +200,6 @@ export default function DebugPage() {
             {!result && !loading && !error && (
               <div className="output-panel">
                 <div className="empty-state">
-                  <div className="empty-state-icon">🐛</div>
                   <div className="empty-state-title">No diagnosis yet</div>
                   <div className="empty-state-description">
                     Paste your buggy code and error message on the left. The more context you provide, the better the diagnosis.

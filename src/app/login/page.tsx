@@ -4,8 +4,9 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Cpu, Mail, Lock, Loader2 } from "lucide-react";
-import type { Metadata } from "next";
+import { Brand } from "@/components/layout/Brand";
+import { PasswordInput } from "@/components/layout/PasswordInput";
+import { Mail, Lock, Loader2 } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -30,7 +31,7 @@ export default function LoginPage() {
     if (result?.error) {
       setError(
         result.error === "CredentialsSignin"
-          ? "Invalid email or password. Please try again."
+          ? "No account matches that email and password. If you are new here, create an account first."
           : "The server could not process the login. Please try again later."
       );
     } else {
@@ -43,14 +44,7 @@ export default function LoginPage() {
       <div className="auth-card">
         {/* Logo */}
         <div className="auth-logo">
-          <div className="auth-logo-icon">
-            <Cpu size={20} color="white" />
-          </div>
-          <div>
-            <div style={{ fontSize: "1rem", fontWeight: 700, color: "var(--text-primary)" }}>
-              AI Engineering Platform
-            </div>
-          </div>
+          <Link href="/"><Brand /></Link>
         </div>
 
         <h1 className="auth-title">Welcome back</h1>
@@ -103,12 +97,8 @@ export default function LoginPage() {
                   color: "var(--text-muted)",
                 }}
               />
-              <input
+              <PasswordInput
                 id="password"
-                type="password"
-                className="input"
-                style={{ paddingLeft: "2.5rem" }}
-                placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required

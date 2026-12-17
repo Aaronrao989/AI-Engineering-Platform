@@ -56,7 +56,7 @@ export default function AnalyzePage() {
   return (
     <div>
       <div className="page-header">
-        <h1 className="page-title">🔍 Code Analysis</h1>
+        <h1 className="page-title">Code Analysis</h1>
         <p className="page-description">
           Paste your code to receive quality scores, bug detection, and improvement suggestions.
         </p>
@@ -117,7 +117,7 @@ export default function AnalyzePage() {
                 {/* Meta */}
                 {meta && (
                   <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-                    <span className="model-tag">🤖 {meta.model}</span>
+                    <span className="model-tag">{meta.model}</span>
                     <span className="text-xs text-muted">{(meta.durationMs / 1000).toFixed(1)}s</span>
                   </div>
                 )}
@@ -225,7 +225,6 @@ export default function AnalyzePage() {
             {!result && !loading && !error && (
               <div className="output-panel">
                 <div className="empty-state">
-                  <div className="empty-state-icon">🔍</div>
                   <div className="empty-state-title">No analysis yet</div>
                   <div className="empty-state-description">
                     Paste your code on the left and click Analyse Code to get AI-powered feedback.

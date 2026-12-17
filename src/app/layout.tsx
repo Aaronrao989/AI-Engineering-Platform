@@ -4,23 +4,29 @@
  */
 
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
+import { PAPER_TITLE } from "@/components/layout/Brand";
 import { Providers } from "./providers";
 
-const inter = Inter({
+const sans = IBM_Plex_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans-ui",
+});
+const mono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-mono-ui",
 });
 
 export const metadata: Metadata = {
   title: {
-    default: "AI Engineering Platform",
-    template: "%s | AI Engineering Platform",
+    default: "SentinelAI",
+    template: "%s | SentinelAI",
   },
   description:
-    "A unified AI-powered platform for software engineering — code analysis, generation, debugging, and documentation.",
+    PAPER_TITLE,
 };
 
 export default function RootLayout({
@@ -29,7 +35,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${sans.variable} ${mono.variable}`}>
       <body className="antialiased">
         <Providers>{children}</Providers>
       </body>

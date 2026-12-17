@@ -1,287 +1,141 @@
 /**
- * Reliability dashboard (Step 7).
- * Shows the paper's KPIs — Task Success Rate before/after self-healing,
- * Failure Detection Rate, Recovery Success Rate, MTTR — computed from real
- * persisted runs, plus a live control to trigger runs and inject faults.
+ * Run explorer: every saved step of a real run, with its input, output, time and
+ * tokens. Read-only view over the trace the observability layer stores.
  */
 
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { computeMetrics, listRecentRuns } from "@/lib/reliability/metrics";
-import ReliabilityControls from "@/components/reliability/ReliabilityControls";
-import { ShieldCheck, Activity, Wrench, Timer } from "lucide-react";
+import { prisma } from "@/lib/db/prisma";
+import { listRecentRuns } from "@/lib/reliability/metrics";
 
-export const metadata: Metadata = { title: "Reliability" };
+export const metadata: Metadata = { title: "Run Explorer" };
 
-const pct = (n: number | null) =>
-  n == null ? "—" : `${Math.round(n * 100)}%`;
+const words = (s: string) => s.replaceAll("_", " ");
 
-function StatCard({
-  icon,
-  iconBg,
-  iconColor,
-  value,
-  label,
-  sub,
-}: {
-  icon: React.ReactNode;
-  iconBg: string;
-  iconColor: string;
-  value: string;
-  label: string;
-  sub?: string;
-}) {
-  return (
-    <div className="card" style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-      <div
-        style={{
-          width: 44,
-          height: 44,
-          borderRadius: "var(--radius-md)",
-          background: iconBg,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexShrink: 0,
-          color: iconColor,
-        }}
-      >
-        {icon}
-      </div>
-      <div>
-        <div style={{ fontSize: "1.625rem", fontWeight: 700, color: "var(--text-primary)", lineHeight: 1 }}>
-          {value}
-        </div>
-        <div className="text-sm text-secondary" style={{ marginTop: "0.25rem" }}>
-          {label}
-        </div>
-        {sub && (
-          <div className="text-sm text-secondary" style={{ marginTop: "0.15rem", opacity: 0.75 }}>
-            {sub}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+function pretty(json: string): string {
+  try {
+    return JSON.stringify(JSON.parse(json), null, 2);
+  } catch {
+    return json;
+  }
 }
 
-export default async function ReliabilityPage() {
+export default async function RunExplorerPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ run?: string | string[] }>;
+}) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   const userId = session.user.id;
 
-  const [metrics, runs] = await Promise.all([
-    computeMetrics(userId),
-    listRecentRuns(userId),
-  ]);
-
-  const before = metrics.taskSuccessRateBefore;
-  const after = metrics.taskSuccessRateAfter;
+  const runs = await listRecentRuns(userId, 20);
+  const { run: wanted } = await searchParams;
+  const id = typeof wanted === "string" ? wanted : runs[0]?.id;
+  const run = id
+    ? await prisma.agentRun.findFirst({
+        where: { id, userId },
+        include: {
+          events: { orderBy: { timestamp: "asc" } },
+          failures: { orderBy: { createdAt: "asc" }, include: { recoveries: true } },
+        },
+      })
+    : null;
+  const slowest = Math.max(1, ...(run?.events.map((e) => e.latencyMs) ?? []));
 
   return (
     <div>
       <div className="page-header">
-        <h1 className="page-title">Reliability</h1>
+        <h1 className="page-title">Run explorer</h1>
         <p className="page-description">
-          Observability, evaluation, and autonomous self-healing across{" "}
-          {metrics.totalRuns} agent run{metrics.totalRuns === 1 ? "" : "s"}.
+          Every step the agents took, exactly as it was saved.
         </p>
       </div>
 
       <div className="page-content">
-        <ReliabilityControls />
-
-        {/* Headline: reliability before vs after self-healing */}
-        <div className="card" style={{ marginBottom: "2rem" }}>
-          <div className="card-title" style={{ marginBottom: "1rem" }}>
-            Task success rate — before vs after self-healing
-          </div>
-          {metrics.totalRuns === 0 ? (
-            <p className="text-sm text-secondary">
-              No runs yet. Use the control above to run the pipeline.
-            </p>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              <BeforeAfterBar label="Before (no recovery)" value={before} color="#f87171" />
-              <BeforeAfterBar label="After (self-healing)" value={after} color="#4ade80" />
-              <div className="text-sm text-secondary">
-                Reliability gain:{" "}
-                <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>
-                  {metrics.reliabilityGain >= 0 ? "+" : ""}
-                  {Math.round(metrics.reliabilityGain * 100)} pts
-                </span>{" "}
-                — {metrics.failuresResolved}/{metrics.totalFailuresDetected}{" "}
-                detected failures resolved.
-              </div>
+        {runs.length === 0 ? (
+          <div className="card empty-state">
+            <div className="empty-state-title">No runs to explore yet</div>
+            <div className="empty-state-description">
+              Start a live run from the dashboard, then come back to see each step.
             </div>
-          )}
-        </div>
-
-        {/* KPI cards */}
-        <div className="grid-3" style={{ marginBottom: "2rem" }}>
-          <StatCard
-            icon={<ShieldCheck size={20} />}
-            iconBg="rgba(34,197,94,0.15)"
-            iconColor="#4ade80"
-            value={pct(metrics.failureDetectionRate)}
-            label="Failure Detection Rate"
-            sub={`${metrics.runsWithInjectedFaults} injected-fault run(s)`}
-          />
-          <StatCard
-            icon={<Wrench size={20} />}
-            iconBg="rgba(99,102,241,0.15)"
-            iconColor="#818cf8"
-            value={pct(metrics.recoverySuccessRate)}
-            label="Recovery Success Rate"
-            sub={`${metrics.recoveriesSucceeded}/${metrics.recoveryAttempts} attempts, ${metrics.escalations} escalated`}
-          />
-          <StatCard
-            icon={<Timer size={20} />}
-            iconBg="rgba(59,130,246,0.15)"
-            iconColor="#60a5fa"
-            value={metrics.mttrMs == null ? "—" : `${metrics.mttrMs} ms`}
-            label="Mean Time To Recovery"
-          />
-          <StatCard
-            icon={<Activity size={20} />}
-            iconBg="rgba(168,85,247,0.15)"
-            iconColor="#c084fc"
-            value={`${metrics.totalRuns}`}
-            label="Total Runs"
-          />
-          <StatCard
-            icon={<Activity size={20} />}
-            iconBg="rgba(239,68,68,0.15)"
-            iconColor="#f87171"
-            value={`${metrics.totalFailuresDetected}`}
-            label="Failures Detected"
-          />
-          <StatCard
-            icon={<ShieldCheck size={20} />}
-            iconBg="rgba(34,197,94,0.15)"
-            iconColor="#4ade80"
-            value={`${metrics.failuresResolved}`}
-            label="Failures Resolved"
-          />
-        </div>
-
-        {/* Recent runs */}
-        <div className="card">
-          <div className="card-title" style={{ marginBottom: "1rem" }}>
-            Recent runs
+            <Link href="/platform/dashboard" className="btn btn-primary">Go to the dashboard</Link>
           </div>
-          {runs.length === 0 ? (
-            <p className="text-sm text-secondary">No runs yet.</p>
-          ) : (
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
-                <thead>
-                  <tr style={{ textAlign: "left", color: "var(--text-secondary)" }}>
-                    <th style={thStyle}>Task</th>
-                    <th style={thStyle}>Injected</th>
-                    <th style={thStyle}>Detected</th>
-                    <th style={thStyle}>Resolved</th>
-                    <th style={thStyle}>Recoveries</th>
-                    <th style={thStyle}>Latency</th>
-                    <th style={thStyle}>Tokens</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {runs.map((r) => (
-                    <tr key={r.id} style={{ borderTop: "1px solid var(--border)" }}>
-                      <td style={tdStyle} title={r.task}>
-                        {r.task.length > 42 ? r.task.slice(0, 42) + "…" : r.task}
-                      </td>
-                      <td style={tdStyle}>
-                        {r.injectedFaults > 0 ? (
-                          <span className="badge badge-medium">{r.injectedFaults}</span>
-                        ) : (
-                          <span className="text-secondary">—</span>
-                        )}
-                      </td>
-                      <td style={tdStyle}>{r.detected}</td>
-                      <td style={tdStyle}>
-                        <span
-                          style={{
-                            color:
-                              r.detected > 0 && r.resolved === r.detected
-                                ? "#4ade80"
-                                : r.detected > r.resolved
-                                  ? "#f87171"
-                                  : "var(--text-secondary)",
-                          }}
-                        >
-                          {r.resolved}/{r.detected}
+        ) : (
+          <div className="explorer">
+            <nav aria-label="Recent runs">
+              {runs.map((r) => (
+                <Link
+                  key={r.id}
+                  href={`/platform/reliability?run=${r.id}`}
+                  aria-current={r.id === run?.id ? "page" : undefined}
+                >
+                  <span>{r.task}</span>
+                  <small>
+                    {r.detected === 0 ? "No failures" : `${r.resolved} of ${r.detected} healed`}
+                    {" · "}
+                    {(r.totalLatencyMs / 1000).toFixed(1)}s
+                  </small>
+                </Link>
+              ))}
+            </nav>
+
+            {!run ? (
+              <div className="card">This run was not found.</div>
+            ) : (
+              <div className="stack">
+                {run.failures.length > 0 && (
+                  <div className="card">
+                    <h2 className="card-title">What failed and how it was handled</h2>
+                    {run.failures.map((f) => (
+                      <div key={f.id} className="failure">
+                        <span className={`badge ${f.resolved ? "badge-low" : "badge-high"}`}>
+                          {f.resolved ? "Healed" : "Not healed"}
                         </span>
-                      </td>
-                      <td style={tdStyle}>{r.recoveries}</td>
-                      <td style={tdStyle}>{r.totalLatencyMs} ms</td>
-                      <td style={tdStyle}>{r.totalTokens}</td>
-                    </tr>
+                        <div>
+                          <strong>{words(f.failureType)}</strong> in <code>{f.component}</code>
+                          <p>{f.diagnosis}</p>
+                          <p>
+                            Repair: {words(f.suggestedStrategy)}
+                            {f.recoveries[0] &&
+                              `, ${f.recoveries[0].attempts} attempt${f.recoveries[0].attempts === 1 ? "" : "s"}`}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="card">
+                  <h2 className="card-title">Steps</h2>
+                  <p className="card-description">Open a step to see its input and output.</p>
+                  {run.events.map((e) => (
+                    <details key={e.id} className="trace">
+                      <summary>
+                        <span className="trace-dot" data-state={e.status} />
+                        <span className="trace-name">
+                          {e.component}
+                          {e.status === "error" && " (failed)"}
+                        </span>
+                        <span className="bar-track" title={`${e.latencyMs} ms`}>
+                          <i data-tone="time" style={{ width: `${(e.latencyMs / slowest) * 100}%` }} />
+                        </span>
+                        <span>{e.latencyMs} ms</span>
+                        <span>{e.tokens} tokens</span>
+                      </summary>
+                      <h3>Input</h3>
+                      <pre>{pretty(e.input)}</pre>
+                      <h3>Output</h3>
+                      <pre>{pretty(e.output)}</pre>
+                    </details>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const thStyle: React.CSSProperties = {
-  padding: "0.5rem 0.75rem",
-  fontWeight: 600,
-  whiteSpace: "nowrap",
-};
-const tdStyle: React.CSSProperties = {
-  padding: "0.55rem 0.75rem",
-  color: "var(--text-primary)",
-  whiteSpace: "nowrap",
-};
-
-function BeforeAfterBar({
-  label,
-  value,
-  color,
-}: {
-  label: string;
-  value: number;
-  color: string;
-}) {
-  return (
-    <div>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          marginBottom: "0.35rem",
-          fontSize: "0.85rem",
-        }}
-      >
-        <span className="text-secondary">{label}</span>
-        <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>
-          {Math.round(value * 100)}%
-        </span>
-      </div>
-      <div
-        style={{
-          height: 10,
-          borderRadius: 999,
-          background: "var(--bg-elevated)",
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            width: `${Math.round(value * 100)}%`,
-            height: "100%",
-            background: color,
-            borderRadius: 999,
-            transition: "width 0.3s",
-          }}
-        />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

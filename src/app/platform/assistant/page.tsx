@@ -3,32 +3,13 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Send, Plus, Trash2, MessageSquare, Loader2 } from "lucide-react";
 import type { ChatMessage } from "@/types/ai";
+import { escapeHtml, formatMarkdown } from "@/lib/utils/markdown";
 
 interface Conversation {
   id: string;
   title: string;
   updatedAt: string;
   messages?: { content: string; role: string }[];
-}
-
-function formatMarkdown(text: string): string {
-  // Escape ALL HTML first so raw model output can never inject markup,
-  // then apply a light markdown -> HTML conversion for chat display.
-  return escapeHtml(text)
-    .replace(/```(\w*)\n([\s\S]*?)```/g, (_m, _lang, code) =>
-      `<pre class="code-block-body" style="background:#0d1117;border-radius:8px;padding:0.75rem;margin:0.5rem 0;overflow-x:auto;"><code>${code.trim()}</code></pre>`
-    )
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.*?)\*/g, "<em>$1</em>")
-    .replace(/\n/g, "<br/>");
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
 }
 
 export default function AssistantPage() {
@@ -238,7 +219,6 @@ export default function AssistantPage() {
         >
           {messages.length === 0 && (
             <div className="empty-state" style={{ height: "100%", minHeight: 300 }}>
-              <div style={{ fontSize: "2.5rem" }}>💬</div>
               <div className="empty-state-title">Start a conversation</div>
               <div className="empty-state-description">
                 Ask me to explain code, help with debugging, suggest architecture, or answer any software engineering question.
